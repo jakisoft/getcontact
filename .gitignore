@@ -1,0 +1,29 @@
+# secrets / session material
+session.json
+*.session.json
+*.token
+*.key
+
+# capture output
+*.out
+*.log
+hook_out*.txt
+memscan.bin
+inmem*.dex
+*.mitm
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# frida / adb artifacts
+*.so
+*.apk
+*.idsig
+
+# editors / os
+.idea/
+.vscode/
+.DS_Store
