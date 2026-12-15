@@ -1,9 +1,8 @@
 # getcontact
 
 A pure-HTTP client for the GetContact mobile API, reverse engineered from the
-Android app (`app.source.getcontact` 8.19.0). Once a session is captured, every
-request - including token refresh - runs from plain Python: no app, no
-emulator, no Frida.
+Android app (`app.source.getcontact` 8.19.0). Every request - including the
+first registration - runs from plain Python: no app, no emulator, no Frida.
 
 ## Status
 
@@ -13,7 +12,8 @@ emulator, no Frida.
 | Request signing (HMAC-SHA256) | working |
 | Session capture from a running app (Frida) | working |
 | Token refresh via `/register` with `oldToken` | working |
-| Fully device-less token refresh (no app after capture) | working - `src/gtcrefresh.py` |
+| Fully device-less bootstrap (fresh session from nothing) | working - `src/gtcrefresh.py` |
+| Fully device-less token refresh | working - `src/gtcrefresh.py` |
 
 Tested against the live service: `register` -> key derivation -> `init-basic`
 201 -> `init-intro` 201 -> `subscription` 200, repeated across multiple
@@ -31,13 +31,13 @@ refreshes with the same captured private exponent.
   with the GetContact app installed, `frida-server` matching your host `frida`
   version, and `adb`.
 
-## One-time capture
+## Optional: capture an existing app session
 
-The app self-registers on first launch - no account or login is involved. The
-capture grabs three values from the running process: the session `token`, the
-derived `sharedKey`, and the client's private exponent `private`. `private` is
-generated once per install and never changes, so the device is only needed
-this single time.
+Bootstrap already works without any device. Capturing is only useful if you
+want to adopt the session the app itself created. The app self-registers on
+first launch - no account or login is involved. The capture grabs three
+values from the running process: the session `token`, the derived `sharedKey`,
+and the client's private exponent `private`.
 
 ```bash
 # frida-server on the device (matching the frida version on your host)
@@ -71,6 +71,11 @@ the next launch, or copy the `private` value from an earlier capture.
 Query endpoints over pure HTTP:
 
 ```bash
+# bootstrap a brand-new session from an empty file - no device at all
+echo '{}' > session.json
+python3 src/gtcrefresh.py --session session.json --check subscription
+
+# query
 python3 src/gtchttp.py --session session.json subscription
 python3 src/gtchttp.py --session session.json search 628123456789 --cc 62
 python3 src/gtchttp.py --session session.json detail 628123456789 --cc 62
@@ -111,9 +116,10 @@ S = B^a mod M              # shared secret
 sharedKey = hex(SHA-256(decimal_string(S)))
 ```
 
-Re-registering with `oldToken` and the same `A` returns a new token and a new
-`B`; the client re-derives `sharedKey` locally and finishes `init-basic` /
-`init-intro` without the device.
+`A` is chosen entirely by the client, so any private exponent works - the
+server accepts a fresh `A` on re-register, and `oldToken` is optional (an
+empty one creates a new anonymous session). The client re-derives `sharedKey`
+locally and finishes `init-basic` / `init-intro` without the device.
 
 ## Project layout
 

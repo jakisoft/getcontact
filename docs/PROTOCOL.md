@@ -57,7 +57,11 @@ derive `sharedKey` -> `init-basic` 201 -> `init-intro` 201 ->
 a device is needed only once, to capture `a`.
 
 - Re-registering with `oldToken` returns a new token and a new `serverKey`;
-  the old token dies immediately (single session).
+  the old token dies immediately (single session). `oldToken` may be empty -
+  the server then creates a fresh anonymous session.
+- `peerKey` is not bound to anything: the server accepts a newly generated
+  `A` on every register, so the private exponent never has to come from the
+  app. `{}` bootstraps a complete working session (verified: subscription 200).
 - `peerKey` must be `G^a mod M` for the client's real `a`, otherwise the
   client and server derive different shared secrets and init returns 403.
 

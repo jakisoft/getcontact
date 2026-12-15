@@ -7,8 +7,9 @@ Flow (all pure HTTP once `private` is known):
   sharedKey = sha256(str(shared)).hexdigest()
   init-basic / init-intro with the new token + sharedKey
 
-The private exponent `a` is generated once per install and persists across
-refreshes, so it only has to be captured from the device a single time.
+Nothing has to be captured from the device: the client picks its own private
+exponent `a`, so an empty session file bootstraps a fresh one from scratch.
+A captured app session can be adopted instead by filling in its token/key.
 
 Usage:
   python3 gtcrefresh.py --session session.json
@@ -17,6 +18,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import secrets
 import sys
 
 from gtchttp import call
@@ -33,8 +35,8 @@ def derive_key(server_key, private):
 def refresh(session, check=None):
     private = session.get("private")
     if not private:
-        raise SystemExit("session has no 'private' exponent - capture it once from the device")
-    device_id = session.get("device_id") or ""
+        private = secrets.randbelow(10**8) + 10**7
+    device_id = session.get("device_id") or secrets.token_hex(8)
     peer_key = pow(GENERATOR, private, MODULUS)
 
     payload = {
@@ -61,7 +63,8 @@ def refresh(session, check=None):
         raise SystemExit(f"init-basic failed: http {init_basic['status']}")
     call("init-intro", {"source": "init", "token": token}, token, key, device_id)
 
-    session.update({"token": token, "final_key": key, "public": str(peer_key),
+    session.update({"token": token, "final_key": key, "private": private,
+                    "device_id": device_id, "public": str(peer_key),
                     "server_key": str(server_key)})
     if check:
         res = call(check, {"token": token}, token, key, device_id)
