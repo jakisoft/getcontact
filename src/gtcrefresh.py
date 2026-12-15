@@ -11,15 +11,15 @@ The private exponent `a` is generated once per install and persists across
 refreshes, so it only has to be captured from the device a single time.
 
 Usage:
-  python3 gtc_refresh.py --session session.json
-  python3 gtc_refresh.py --session session.json --check subscription
+  python3 gtcrefresh.py --session session.json
+  python3 gtcrefresh.py --session session.json --check subscription
 """
 import argparse
 import hashlib
 import json
 import sys
 
-from gtc_http import call
+from gtchttp import call
 
 MODULUS = 900719898347
 GENERATOR = 7

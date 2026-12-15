@@ -63,7 +63,7 @@ a device is needed only once, to capture `a`.
 
 ## 4. Session capture
 
-`tools/session_capture.js` hooks the app's encryption component (found in the
+`tools/sessioncapture.js` hooks the app's encryption component (found in the
 `InMemoryDexClassLoader`) and prints:
 
 ```
@@ -78,7 +78,7 @@ a device is needed only once, to capture `a`.
 {"token": "...", "final_key": "...", "device_id": "...", "private": 12345678}
 ```
 
-`src/gtc_refresh.py --session session.json` then renews the session forever
+`src/gtcrefresh.py --session session.json` then renews the session forever
 without the device.
 
 ## 5. Tooling notes
