@@ -1,4 +1,14 @@
 Java.perform(function () {
+  var BI = Java.use('java.math.BigInteger');
+  BI.modPow.implementation = function (exp, mod) {
+    var r = this.modPow(exp, mod);
+    try {
+      if (this.toString() === '7' && mod.toString().length < 40) {
+        console.log('[SESSION-PRIVATE] ' + exp.toString());
+      }
+    } catch (e) {}
+    return r;
+  };
   setTimeout(function () {
     var target = 'o.EmailVerifyScreenKtEmailVerifyScreen312112';
     var loaders = Java.enumerateClassLoadersSync();

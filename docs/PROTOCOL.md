@@ -36,25 +36,30 @@ x-country-code  : US
 | `init-detail` | `{cct, carrier..., dualSim, hasRouting, jws, notificationToken, timeZone, token}` | |
 | `subscription`, `search`, `number-detail`, `profile`, `spam-list`, ... | `{token}` / `{countryCode, phoneNumber, source, token}` | |
 
-## 3. Key exchange
+## 3. Key exchange (fully reversed)
 
-- `/register` sends `peerKey` (client) and receives `serverKey` (server), both
-  decimal strings.
-- The app stores an `EncryptionKeys(publicKey, privateKey, sharedKey)` triple.
-  `sharedKey` is the 32-byte AES key, hex encoded.
-- The derivation lives in an obfuscated VM (`native` methods on a class loaded
-  from an in-memory dex). It has not been reproduced offline yet.
-- Observed triples (one install):
+The handshake is a small Diffie-Hellman in `java.math.BigInteger`:
 
 ```
-serverKey=102972522988 privateKey=18521506 sharedKey=ea5b890a...
-serverKey=900719898347 (next register)    sharedKey=f2950838...
+M  = 900719898347        (modulus, constant)
+G  = 7                   (generator, constant)
+a                        (client private exponent, generated once per install,
+                          persisted in the app datastore, ~8 digits)
+A  = G^a mod M           (peerKey, sent in /register)
+B                        (serverKey, returned by /register)
+S  = B^a mod M           (shared secret, same value as A^b on the server)
+sharedKey = hex(SHA-256(decimal_string(S)))
 ```
+
+Verified end to end over pure HTTP: `register(oldToken, peerKey)` ->
+derive `sharedKey` -> `init-basic` 201 -> `init-intro` 201 ->
+`subscription` 200. The same `a` keeps working for every future refresh, so
+a device is needed only once, to capture `a`.
 
 - Re-registering with `oldToken` returns a new token and a new `serverKey`;
-  the previously captured `sharedKey` stops working (init returns 403).
-- The `sharedKey` survives app restarts but rotates when the server key
-  rotates, so a captured session is valid until the app registers again.
+  the old token dies immediately (single session).
+- `peerKey` must be `G^a mod M` for the client's real `a`, otherwise the
+  client and server derive different shared secrets and init returns 403.
 
 ## 4. Session capture
 
@@ -62,15 +67,19 @@ serverKey=900719898347 (next register)    sharedKey=f2950838...
 `InMemoryDexClassLoader`) and prints:
 
 ```
-[SESSION-TOKEN] <token>
-[SESSION-KEY]   <64 hex>
+[SESSION-TOKEN]   <token>
+[SESSION-KEY]     <64 hex>
+[SESSION-PRIVATE] <a>
 ```
 
 `tools/refresh.sh` runs the capture and writes `session.json`:
 
 ```json
-{"token": "...", "final_key": "..."}
+{"token": "...", "final_key": "...", "device_id": "...", "private": 12345678}
 ```
+
+`src/gtc_refresh.py --session session.json` then renews the session forever
+without the device.
 
 ## 5. Tooling notes
 
